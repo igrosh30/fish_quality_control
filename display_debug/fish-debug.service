@@ -15,9 +15,9 @@ Wants=network-online.target
 
 [Service]
 # EDIT the URL: where the Phase 4 dashboard server listens.
-ExecStart=/home/ciimar/fish_quality_control/env/bin/python3 \
+ExecStart=/home/ciimar/fish_quality_control/usr/bin/python3 \
     /home/ciimar/fish_quality_control/display_debug/display_debug.py \
-    http://127.0.0.1:5000/ingest
+    http://192.168.4.102:5000/ingest
 User=ciimar
 # the pump never exits on its own; if it somehow dies, come back - but gently,
 # so a repeating failure cannot become a tight crash loop

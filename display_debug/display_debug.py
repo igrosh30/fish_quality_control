@@ -126,7 +126,7 @@ def post(url, payload, timeout_s):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("url", help="ingest endpoint, e.g. http://SERVER:5000/ingest")
+    ap.add_argument("url", help="ingest endpoint, e.g. http://192.168.4.102:5000/ingest")
     ap.add_argument("--status-file", default=STATUS_PATH)
     ap.add_argument("--events-file", default=EVENTS_PATH)
     ap.add_argument("--interval", type=float, default=1.0, help="seconds between ticks")
