@@ -26,7 +26,7 @@
 int main(int argc, char **argv)
 {
     //./supervisor/supervisor code sens_timeout  
-    uint8_t code = argc > 1 ? stoi(argv[1]) : 0; 
+    //uint8_t code = argc > 1 ? stoi(argv[1]) : 0; - get argument
     
     CameraManager cam_manager;
     WaterTank_Manager tank_manager;

@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <fstream>
 #include <Config.h>
+#include <cstdlib>
+#include <string>
 
 using namespace std;
 using namespace std::filesystem;
@@ -16,6 +18,10 @@ int main(int argc, char **argv) //does the supervisor passes the path to where t
     int attempted     = 0;   // regular files we actually tried
     int connect_fails = 0;   // transport-level failures (never reached the server)
     
+    const char* token = std::getenv("JETSON_TOKEN");
+    if(!token||*token=='\0')
+        return static_cast<int>(PushResult::NO_TOKEN);
+
     
     cout<<"received "<<asked2push<< " as the number of pictures to push"<<endl;
     //check dir to pending folder: I can also check the tot_push! 
@@ -25,8 +31,14 @@ int main(int argc, char **argv) //does the supervisor passes the path to where t
         cout<<"path: " <<dir_path_pending<< " doesn't exist!"<<endl;
         return static_cast<int>(PushResult::FOLDER_OFF);//the code for the path passed doesn't exist! 
     }
-
     path dir_path_uploaded = dir_path_pending.parent_path() / "uploaded";
+    std::error_code ec;
+    create_directories(dir_path_uploaded, ec);
+    if (ec)
+    {
+        cout << "could not create " << dir_path_uploaded << ": " << ec.message() << endl;
+        return static_cast<int>(PushResult::FOLDER_OFF);
+    }
 
     CURL *curl;
     CURLcode res;
@@ -38,9 +50,12 @@ int main(int argc, char **argv) //does the supervisor passes the path to where t
     curl = curl_easy_init();
     if(curl)
     {    
-        //set the URL that will receive the POST
-        
-        curl_easy_setopt(curl,CURLOPT_URL,"http://192.168.220.175:8000/push");//further need to understand how we'll reach the server - we do have VPN in the CIIMAR 
+        struct curl_slist* headers = NULL;
+        std::string auth = std::string("Authorization: Bearer ") + token;
+        headers = curl_slist_append(headers, auth.c_str());
+        curl_easy_setopt(curl,CURLOPT_HTTPHEADER,headers);
+        //set the URL that will receive the POST  - http://192.168.220.175:8000/push - servidor ciimar! -> caso jetson n consegue no VPS tena no ciimar!         
+        curl_easy_setopt(curl,CURLOPT_URL,"https://api.cliraquapilot.com/push");//further need to understand how we'll reach the server - we do have VPN in the CIIMAR 
         curl_easy_setopt(curl,CURLOPT_VERBOSE,1L);
         curl_easy_setopt(curl,CURLOPT_CONNECTTIMEOUT,5L); // fail fast if the host is dead (LAN; tune this)
 
@@ -48,12 +63,6 @@ int main(int argc, char **argv) //does the supervisor passes the path to where t
         { 
             if (!entry.is_regular_file()) continue;          
             attempted++;   
-            //It needs to drain the file! - imagine that we have a huge data - need to go over it
-            // if (tot_push <= 0)
-            // {
-            //     std::cout<<"tot_push < 0 {"<<tot_push<<"}"<<std::endl;
-            //     break;
-            // }
             
             const char* filepath = entry.path().c_str();
 
@@ -86,6 +95,7 @@ int main(int argc, char **argv) //does the supervisor passes the path to where t
             curl_mime_free(mime);
         }
         curl_easy_cleanup(curl);
+        curl_slist_free_all(headers);
     }
     else{
         //Pass the code for this error!

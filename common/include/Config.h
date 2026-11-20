@@ -54,6 +54,7 @@ enum class PushResult : uint8_t
     //---CURL ERRRORS----(10-19)
     LOAD_CULR_FAILED    =10,
     CURL_INIT_FAILED    =11,
+    NO_TOKEN            =12,
     EXEC_FAILED         =127,
     KILLED              =200,
 
@@ -86,6 +87,7 @@ static const char* push_result_str(uint8_t code)
         case PushResult::FOLDER_OFF:        return "FOLDER_OFF";
         case PushResult::LOAD_CULR_FAILED:  return "LOAD_CULR_FAILED";
         case PushResult::CURL_INIT_FAILED:  return "CURL_INIT_FAILED";
+        case PushResult::NO_TOKEN:          return "NO_TOKEN";
         default:                            return "UNKNOWN";
     }
 }
