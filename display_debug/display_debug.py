@@ -12,8 +12,8 @@ It must never crash, whatever happens to the files or the server:
   - server unreachable -> events buffered (bounded), retried next tick
 
 Usage:
-    display_debug.py http://SERVER:5000/ingest
-    display_debug.py http://127.0.0.1:5000/ingest --interval 1 --buffer 1000
+    display_debug.py http://SERVER:8001/ingest
+    display_debug.py http://127.0.0.1:8001/ingest --interval 1 --buffer 1000
 """
 
 import argparse
@@ -112,29 +112,34 @@ def read_status(path):
         return None
 
 
-def post(url, payload, timeout_s):
+def post(url, payload, timeout_s,token):
     """True if the server accepted the payload."""
     body = json.dumps(payload).encode()
     req = urllib.request.Request(
-        url, data=body, headers={"Content-Type": "application/json"})
+        url, data=body, headers={"Content-Type": "application/json","Authorization": "Bearer " + token})
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             return 200 <= resp.status < 300
-    except (urllib.error.URLError, OSError, ValueError):
+    except urllib.error.HTTPError as e:          # server ANSWERED with 4xx/5xx: must come first (subclass of URLError)
+        print("rejected: HTTP", e.code, file=sys.stderr, flush=True)
         return False
+    except (urllib.error.URLError, OSError, ValueError):   # no answer at all: DNS, refused, timeout, TLS
+        return False    
+    
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("url", help="ingest endpoint, e.g. http://192.168.4.102:5000/ingest")
+    ap.add_argument("url", help="ingest endpoint, e.g. https://debug.cliraquapilot.com/ingest")#change for /debug - add on the admin page!
     ap.add_argument("--status-file", default=STATUS_PATH)
     ap.add_argument("--events-file", default=EVENTS_PATH)
-    ap.add_argument("--interval", type=float, default=1.0, help="seconds between ticks")
+    ap.add_argument("--interval", type=float, default=60.0, help="seconds between ticks")
     ap.add_argument("--buffer", type=int, default=1000,
                     help="max events held while the server is unreachable (oldest dropped)")
     ap.add_argument("--timeout", type=float, default=3.0, help="POST timeout seconds")
     args = ap.parse_args()
 
+    jetson_token = os.environ['JETSON_TOKEN']
     reader = EventsReader(args.events_file)
     reader.start_at_end()
     pending = deque(maxlen=args.buffer)
@@ -150,7 +155,7 @@ def main():
                 pending.append(ev)
 
             batch = list(pending)
-            ok = post(args.url, {"status": status, "events": batch}, args.timeout)
+            ok = post(args.url, {"status": status, "events": batch}, args.timeout,jetson_token)
             if ok:
                 # drop exactly what was sent (single-threaded: nothing was
                 # appended between building the batch and here)

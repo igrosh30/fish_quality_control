@@ -271,7 +271,7 @@ void CameraManager::write_logMsg(const char* msg, int fd)
 }
 
 
-int CameraManager:: count_pending()//set's tot_captures
+int CameraManager::  count_pending()//set's tot_captures
 {
     namespace fs = std::filesystem;
 
