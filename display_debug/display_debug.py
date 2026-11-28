@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """display_debug.py - Jetson-side pump for the status/debug system.
 
-Once per second:
-  1. read the status snapshot   (/dev/shm/fish_status.json)
-  2. read NEW lines from the event log (data/events.jsonl), surviving rotation
-  3. POST {"status": {...}|null, "events": [...]} to the dashboard server
+Every --event-poll seconds (1 s) it checks the event log (data/events.jsonl) for
+NEW lines, surviving rotation. It POSTs {"status": {...}|null, "events": [...]}
+to the dashboard server:
+  - at once when there are new events (real-time transitions on the page)
+  - every --interval seconds (5 min) even without events: the heartbeat that
+    keeps the page's "pump not reporting" banner off
+Every POST carries the current snapshot (/dev/shm/fish_status.json).
 
 It must never crash, whatever happens to the files or the server:
   - snapshot missing / invalid JSON  -> "status": null, keep going
   - half-written or corrupt event line -> skipped
-  - server unreachable -> events buffered (bounded), retried next tick
+  - server unreachable -> events buffered (bounded), retried every --retry seconds
 
 Usage:
     display_debug.py http://SERVER:8001/ingest
@@ -133,7 +136,12 @@ def main():
     ap.add_argument("url", help="ingest endpoint, e.g. https://debug.cliraquapilot.com/ingest")#change for /debug - add on the admin page!
     ap.add_argument("--status-file", default=STATUS_PATH)
     ap.add_argument("--events-file", default=EVENTS_PATH)
-    ap.add_argument("--interval", type=float, default=300.0, help="seconds between ticks")#sends each 5m 
+    ap.add_argument("--interval", type=float, default=300.0,
+                    help="heartbeat: seconds between POSTs when no event happens")#sends each 5m
+    ap.add_argument("--event-poll", type=float, default=1.0,
+                    help="seconds between checks of the event log (new events are sent at once)")
+    ap.add_argument("--retry", type=float, default=30.0,
+                    help="seconds between attempts while the server is unreachable")
     ap.add_argument("--buffer", type=int, default=1000,
                     help="max events held while the server is unreachable (oldest dropped)")
     ap.add_argument("--timeout", type=float, default=3.0, help="POST timeout seconds")
@@ -147,31 +155,42 @@ def main():
 
     print("pumping", args.status_file, "+", args.events_file, "->", args.url, flush=True)
 
+    next_heartbeat = time.monotonic()   # first POST right away
+    next_retry = 0.0                    # while the server is down: earliest next attempt for events
+
     while True:
-        tick_start = time.monotonic()
         try:
-            status = read_status(args.status_file)
             for ev in reader.poll():
                 pending.append(ev)
 
-            batch = list(pending)
-            ok = post(args.url, {"status": status, "events": batch}, args.timeout,jetson_token)
-            if ok:
-                # drop exactly what was sent (single-threaded: nothing was
-                # appended between building the batch and here)
-                for _ in range(len(batch)):
-                    pending.popleft()
+            now = time.monotonic()
+            # Send when the heartbeat is due, or at once when events are waiting.
+            # While the server is down, events wait for next_retry instead, so the
+            # pump does not hammer a dead server (3 s timeout) every second.
+            if now >= next_heartbeat or (pending and now >= next_retry):
+                batch = list(pending)
+                status = read_status(args.status_file)
+                ok = post(args.url, {"status": status, "events": batch}, args.timeout, jetson_token)
+                if ok:
+                    # drop exactly what was sent (single-threaded: nothing was
+                    # appended between building the batch and here)
+                    for _ in range(len(batch)):
+                        pending.popleft()
+                    next_heartbeat = now + args.interval   # any POST carries a snapshot: it IS a heartbeat
+                    next_retry = 0.0
+                else:
+                    next_retry = now + args.retry
+                    next_heartbeat = now + min(args.retry, args.interval)
 
-            if ok != server_ok:   # log state changes only, not every failure
-                print("server reachable" if ok
-                      else "server unreachable, buffering events", flush=True)
-                server_ok = ok
+                if ok != server_ok:   # log state changes only, not every failure
+                    print("server reachable" if ok
+                          else "server unreachable, buffering events", flush=True)
+                    server_ok = ok
         except Exception as e:
             # belt and braces: one broken tick must never kill the pump
             print("tick failed:", repr(e), file=sys.stderr, flush=True)
 
-        elapsed = time.monotonic() - tick_start
-        time.sleep(max(0.0, args.interval - elapsed))
+        time.sleep(args.event_poll)
 
 
 if __name__ == "__main__":
