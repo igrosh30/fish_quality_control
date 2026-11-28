@@ -11,7 +11,6 @@
     4- add a fuction that looks to diagnose the GPIOS everytime! maybe it can start working?... or still if we have this it can send us the error! 
     5- Check if we need to be calling always pumpOn for pumping the water- I thikn not bc this is a relay - check 
 
-
    🚨 /dev/ttyACM0 - ACM stands for the ACM modem on the USB bus. Arduino UNOs (and similar) will appear using this name.
 
 */
@@ -139,9 +138,20 @@ void WaterTank_Manager::update_state()//needs access to sensors!
                 else { code = 200; status = "KILLED"; }
                 elog->child_exit("tank", sens_pid, status, code);
             }
-            managerFSM.set_state(tank_manager_state::IDLE, "sensor script exited");
+            this->pid_push = push_fork(1);//always send 1
+            if(this->pid_push > 0)
+                managerFSM.set_state(tank_manager_state::PUSH_DATA, "Sending Data");
+            else
+                managerFSM.set_state(tank_manager_state::IDLE, "push fork failed");
+
 
             break;
+        case tank_manager_state::PUSH_DATA:
+            ret = waitpid(this->pid_push,&st,WNOHANG);//NEED to add a TIMEOUT on waiting the
+            if(ret == 0) return;//still runing
+            if(ret == -1) return;//error - we are not treating this...
+            managerFSM.set_state(tank_manager_state::IDLE,"push_captures exit ok ");
+            
     }
 }
 
@@ -199,4 +209,32 @@ pid_t WaterTank_Manager::sensor_fork()
     // only reached if execv FAILED:
     perror("execv sensor");
     _exit(127);
+}
+
+
+pid_t CameraManager::push_fork(int num_captures)
+{
+    pid_t p_id = fork();
+    if(p_id != 0)
+        return p_id;
+
+    std::string n = std::to_string(num_captures);
+    char* argv_push[] = { //THE PATH IS HARDCODED TO NAME MAHCINE!
+        (char*)"push_captures",//binary to run
+        (char*)n.c_str(),
+        /*only if we want to pass the path 
+        (char*) "/home/ciimar/fish_quality_control/data/fotos_teste_v2",
+        */
+        nullptr
+    };
+    execv("/home/ciimar/fish_quality_control/push_captures/push_captures", argv_push);
+    perror("execv push");
+    _exit(127);
+}
+
+bool is_nightTime() const
+{
+    time_t now = time(nullptr);
+    struct tm datetime = *localtime(&now);
+    return datetime.tm_hour >= 18 || datetime.tm_hour <= 7; //21h to 7h: Night Time
 }

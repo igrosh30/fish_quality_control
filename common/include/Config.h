@@ -51,6 +51,7 @@ enum class PushResult : uint8_t
     TIMEOUT             =2,
     SERVER_OFF          =3,
     FOLDER_OFF          =4,
+    EMPTY_FOLDER        =5,
     //---CURL ERRRORS----(10-19)
     LOAD_CULR_FAILED    =10,
     CURL_INIT_FAILED    =11,

@@ -121,7 +121,7 @@ def post(url, payload, timeout_s,token):
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             return 200 <= resp.status < 300
     except urllib.error.HTTPError as e:          # server ANSWERED with 4xx/5xx: must come first (subclass of URLError)
-        print("rejected: HTTP", e.code, file=sys.stderr, flush=True)
+        print("rejected: HTTP ", e.code, file=sys.stderr, flush=True)
         return False
     except (urllib.error.URLError, OSError, ValueError):   # no answer at all: DNS, refused, timeout, TLS
         return False    

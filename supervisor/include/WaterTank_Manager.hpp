@@ -20,6 +20,7 @@ enum class tank_manager_state
     WAIT_CYCLE_START,
     WAIT_CYCLE_DONE,
     CAPTURE,//were we call fork()
+    PUSH_DATA
 };
 
 enum class link_setp
@@ -86,6 +87,7 @@ class WaterTank_Manager
         clk::time_point last_reply;
     
         pid_t sens_pid = -1; // initialized: register_status() reads it before the first fork
+        pid_t pid_push = -1;
         tank_state current_tank_state = tank_state::CHECK_STABILITY;
         tank_state temp_tank_state = tank_state::CHECK_STABILITY;
         void setup(const char* port,speed_t baud);

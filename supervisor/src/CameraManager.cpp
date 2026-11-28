@@ -91,16 +91,25 @@ void CameraManager::update()
                 elog->child_exit("cam", this->pid_cap, status, code);
             }
             this->process_return_captureFork(st);
-            camFSM.set_state(cam_manager_state::IDLE, "image_capture exited");
+
+            this->pid_push = push_fork(2);
+            if(this->pid_push > 0)
+                camFSM.set_state(cam_manager_state::PUSH_IMG, "timeout 60min, daytime, push pending");
+            else
+            {
+                camFSM.set_state(cam_manager_state::IDLE, "push fork failed");
+                write_logMsg("push_fork(): 'fork() error | pid_push < 0'",this->fd);
+            }
             break;
         case cam_manager_state::PUSH_IMG:
-            if(camFSM.time_in_state()>= std::chrono::minutes(30))
+            //if daylight only push 1 image! 
+            if(camFSM.time_in_state()>= std::chrono::minutes(30))//TIMEOUT...error
             {
                 ret =waitpid(this->pid_push,&st,WNOHANG);
                 if(ret==0)//pus_image haven't finished
                 {
                     kill(this->pid_push, SIGTERM);
-                    camFSM.set_state(cam_manager_state::PUSH_KILLING, "push timeout 30min, SIGTERM sent");
+                    camFSM.set_state(cam_manager_state::PUSH_KILLING, "PUSH_IMG: timeout 30min, SIGTERM sent");
                     this->write_logMsg("PUSH_KILL STATE... ",this->fd);
                     return;
                 }
@@ -207,7 +216,7 @@ void CameraManager::process_return_pushFork(int st)
     }
 }
 
-void CameraManager::write_logStatus(int st, int fd)
+void CameraManager::write_logStatus(int st, int fd) 
 {
     if (fd < 0) { perror("open log"); return; }
 

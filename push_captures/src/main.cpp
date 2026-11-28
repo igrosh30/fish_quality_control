@@ -18,6 +18,12 @@ int main(int argc, char **argv) //does the supervisor passes the path to where t
     int attempted     = 0;   // regular files we actually tried
     int connect_fails = 0;   // transport-level failures (never reached the server)
     
+    if(asked2push == 0)
+    {
+        cout<<"Passed "<<asked2push <<" images"<<std::endl;
+        return static_cast<int>(PushResult::EMPTY_FOLDER);
+    }
+
     const char* token = std::getenv("JETSON_TOKEN");
     if(!token||*token=='\0')
         return static_cast<int>(PushResult::NO_TOKEN);
