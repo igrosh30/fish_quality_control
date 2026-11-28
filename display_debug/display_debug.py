@@ -133,7 +133,7 @@ def main():
     ap.add_argument("url", help="ingest endpoint, e.g. https://debug.cliraquapilot.com/ingest")#change for /debug - add on the admin page!
     ap.add_argument("--status-file", default=STATUS_PATH)
     ap.add_argument("--events-file", default=EVENTS_PATH)
-    ap.add_argument("--interval", type=float, default=60.0, help="seconds between ticks")
+    ap.add_argument("--interval", type=float, default=300.0, help="seconds between ticks")#sends each 5m 
     ap.add_argument("--buffer", type=int, default=1000,
                     help="max events held while the server is unreachable (oldest dropped)")
     ap.add_argument("--timeout", type=float, default=3.0, help="POST timeout seconds")
