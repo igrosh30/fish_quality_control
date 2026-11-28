@@ -41,6 +41,7 @@ inline const char* to_string(tank_manager_state s)
         case tank_manager_state::WAIT_CYCLE_START: return "WAIT_CYCLE_START";
         case tank_manager_state::WAIT_CYCLE_DONE: return "WAIT_CYCLE_DONE";
         case tank_manager_state::CAPTURE:         return "CAPTURE";
+        case tank_manager_state::PUSH_DATA:       return "PUSH_DATA";
         default:                                  return "UNKNOWN";
     }
 }
