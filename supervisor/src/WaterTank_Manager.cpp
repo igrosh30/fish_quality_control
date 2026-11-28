@@ -212,13 +212,13 @@ pid_t WaterTank_Manager::sensor_fork()
 }
 
 
-pid_t WaterTank_Manager::push_fork(int num_captures)
+pid_t WaterTank_Manager::push_fork(int to_send)
 {
     pid_t p_id = fork();
     if(p_id != 0)
         return p_id;
 
-    std::string n = std::to_string(num_captures);
+    std::string n = std::to_string(to_send);
     char* argv_push[] = { //THE PATH IS HARDCODED TO NAME MAHCINE!
         (char*)"push_captures",//binary to run
         (char*)n.c_str(),

@@ -98,6 +98,6 @@ class WaterTank_Manager
         bool const isLinkActive();
 
         pid_t sensor_fork();
-        pid_t push_fork();
+        pid_t push_fork(int to_send);
 };
 
