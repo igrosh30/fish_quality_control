@@ -212,7 +212,7 @@ pid_t WaterTank_Manager::sensor_fork()
 }
 
 
-pid_t CameraManager::push_fork(int num_captures)
+pid_t WaterTank_Manager::push_fork(int num_captures)
 {
     pid_t p_id = fork();
     if(p_id != 0)
