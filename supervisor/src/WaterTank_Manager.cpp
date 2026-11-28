@@ -44,8 +44,13 @@ void WaterTank_Manager::update_link()
             break;
         
         case link_setp::WAITING:
+            const auto last_state = this->current_tank_state;
             if(tankLink.poll_tank_state(this->current_tank_state))
             {
+                if(elog && last_state != this->current_tank_state)
+                {
+                    elog->transition("box", to_string(last_state), to_string(current_tank_state), "reported by Arduino");
+                }
                 last_reply = clk::now();//received reply
                 linkFSM.set_state(link_setp::IDLE, "reply received");
             }
@@ -112,7 +117,7 @@ void WaterTank_Manager::update_state()//needs access to sensors!
             {
                 std::cout << "[RECEIVED TANK READY STATE] -> let's capture" << std::endl;
                 sens_pid = this->sensor_fork();
-                managerFSM.set_state(tank_manager_state::CAPTURE, "tank READY again, sensor script forked");
+                managerFSM.set_state(tank_manager_state::CAPTURE, "tank READY, sensor script forked");
                 return;
             }
             if(managerFSM.time_in_state() >= std::chrono::minutes(FILL_TIMEOUT+DRAIN_TIMEOUT+2))    

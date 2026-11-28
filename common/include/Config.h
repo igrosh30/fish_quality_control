@@ -81,6 +81,7 @@ static const char* push_result_str(uint8_t code)
     {
         case PushResult::SUCCESS:           return "SUCCESS";
         case PushResult::INCOMPLETE:        return "INCOMPLETE";
+        case PushResult::EMPTY_FOLDER:      return "EMPTY_FOLDER";
         case PushResult::TIMEOUT:           return "TIMEOUT";
         case PushResult::SERVER_OFF:        return "SERVER_OFF";
         case PushResult::EXEC_FAILED:       return "EXEC_FAILED";

@@ -7,7 +7,9 @@ to the dashboard server:
   - at once when there are new events (real-time transitions on the page)
   - every --interval seconds (5 min) even without events: the heartbeat that
     keeps the page's "pump not reporting" banner off
-Every POST carries the current snapshot (/dev/shm/fish_status.json).
+Every POST carries the current snapshot (/dev/shm/fish_status.json); with
+events it waits (max --snapshot-wait s) for a snapshot written AFTER them, so the
+cards never show the state from before the transition the events report.
 
 It must never crash, whatever happens to the files or the server:
   - snapshot missing / invalid JSON  -> "status": null, keep going
@@ -115,6 +117,25 @@ def read_status(path):
         return None
 
 
+def wait_for_newer_snapshot(path, timeout_s):
+    """The supervisor logs an event the moment it happens but rewrites the snapshot
+    only once per second, so the snapshot on disk can still be from just BEFORE the
+    event (page: event says CAPTURE, card still says WAIT_CYCLE_DONE). Wait until
+    sup.seq changes: that snapshot was written after we saw the event, so after the
+    event itself. Gives up after timeout_s (supervisor dead) and returns what is there."""
+    first = read_status(path)
+    seq0 = first.get("sup.seq") if isinstance(first, dict) else None
+    if seq0 is None:
+        return first                      # no usable snapshot: nothing to wait for
+    end = time.monotonic() + timeout_s
+    while time.monotonic() < end:
+        time.sleep(0.1)
+        st = read_status(path)
+        if isinstance(st, dict) and st.get("sup.seq") != seq0:
+            return st
+    return read_status(path)
+
+
 def post(url, payload, timeout_s,token):
     """True if the server accepted the payload."""
     body = json.dumps(payload).encode()
@@ -142,6 +163,8 @@ def main():
                     help="seconds between checks of the event log (new events are sent at once)")
     ap.add_argument("--retry", type=float, default=30.0,
                     help="seconds between attempts while the server is unreachable")
+    ap.add_argument("--snapshot-wait", type=float, default=2.5,
+                    help="max seconds to wait for a snapshot newer than a new event")
     ap.add_argument("--buffer", type=int, default=1000,
                     help="max events held while the server is unreachable (oldest dropped)")
     ap.add_argument("--timeout", type=float, default=3.0, help="POST timeout seconds")
@@ -160,16 +183,19 @@ def main():
 
     while True:
         try:
-            for ev in reader.poll():
-                pending.append(ev)
+            fresh = reader.poll()
+            pending.extend(fresh)
 
             now = time.monotonic()
             # Send when the heartbeat is due, or at once when events are waiting.
             # While the server is down, events wait for next_retry instead, so the
             # pump does not hammer a dead server (3 s timeout) every second.
             if now >= next_heartbeat or (pending and now >= next_retry):
+                if fresh:      # a state just changed: send a snapshot that already shows it
+                    status = wait_for_newer_snapshot(args.status_file, args.snapshot_wait)
+                else:          # heartbeat or retry: the snapshot on disk is fine
+                    status = read_status(args.status_file)
                 batch = list(pending)
-                status = read_status(args.status_file)
                 ok = post(args.url, {"status": status, "events": batch}, args.timeout, jetson_token)
                 if ok:
                     # drop exactly what was sent (single-threaded: nothing was
