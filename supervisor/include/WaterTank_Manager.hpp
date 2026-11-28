@@ -76,7 +76,7 @@ class WaterTank_Manager
         FSM<tank_manager_state> managerFSM;
         FSM<link_setp> linkFSM;
 
-        const uint8_t SENSOR_CAP_TIMEOUT = 5; //minutes - change for testing
+        const uint8_t SENSOR_CAP_TIMEOUT = 31; //minutes - change for testing
         const uint32_t DRAIN_TIMEOUT = 4;//minutes
         const uint32_t FILL_TIMEOUT = 3;//minutes
 
