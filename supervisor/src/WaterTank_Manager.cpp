@@ -232,9 +232,10 @@ pid_t WaterTank_Manager::push_fork(int num_captures)
     _exit(127);
 }
 
-bool is_nightTime() const
-{
-    time_t now = time(nullptr);
-    struct tm datetime = *localtime(&now);
-    return datetime.tm_hour >= 18 || datetime.tm_hour <= 7; //21h to 7h: Night Time
-}
+
+// bool is_nightTime() const
+// {
+//     time_t now = time(nullptr);
+//     struct tm datetime = *localtime(&now);
+//     return datetime.tm_hour >= 18 || datetime.tm_hour <= 7; //21h to 7h: Night Time
+// }
