@@ -6,6 +6,14 @@
 #include "EventLog.hpp"
 
 
+
+/*
+ToDo: 
+    ->Clear all the data on the jetson + data on the server 
+    -> Run the timeOuts on the BoxSide! 
+*/
+
+
 int main(int argc, char **argv)
 {
     //./supervisor/supervisor code sens_timeout  

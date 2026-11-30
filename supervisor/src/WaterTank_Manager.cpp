@@ -65,7 +65,6 @@ void WaterTank_Manager::update_link()
 bool const WaterTank_Manager::isLinkActive() 
 {
     return (clk::now()- last_reply ) <= std::chrono::seconds(LINK_DEAD);
-
 }
 
 void WaterTank_Manager::update_state()//needs access to sensors! 
