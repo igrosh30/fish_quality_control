@@ -2,7 +2,7 @@
 
 namespace fs = std::filesystem;
 
-bool StereoCapture::init_camera(int fps)
+bool StereoCapture::init_camera()
 {
     //connect the object to the hardware
     
@@ -23,8 +23,32 @@ bool StereoCapture::init_camera(int fps)
         std::cout << "Error opening camerra...exit program " << std::endl;
         camera_on = false;
     }
-    else camera_on = true;
-    
+    else
+    {
+        camera_on = true;
+        //let's just grab some frames to check if all ok! 
+        int num_errors = 0;
+        for(int i= 0; i< 15; i++)
+        {
+            auto grab_status = zed.grab();
+            if(grab_status != sl::ERROR_CODE::SUCCESS)
+            {
+                std::cerr << "zed.grab() failed on the try: "<<i<< sl::toString(grab_status)<< std::endl;
+                num_errors++;
+            }
+            else 
+            {
+                //DISCARD IMAGES from SDK/CAM
+                zed.retrieveImage(image_left,sl::VIEW::LEFT);
+                zed.retrieveImage(image_right,sl::VIEW::RIGHT);
+            }
+        }
+        if(num_errors > int(15/2))
+        {
+            camera_on = false;
+            std::cout<< "too many errors! "<<num_errors<< std::endl;
+        }
+    }
     return camera_on;
 }
 
@@ -69,7 +93,6 @@ int StereoCapture::capture_images(int num, const std::string& folder_path)
                 std::cout<<"LEFT:"<<path_l<<std::endl;
                 std::cout<<"RIGHT:"<<path_r<<std::endl;
             }
-
         }
     }
 

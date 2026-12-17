@@ -11,10 +11,10 @@ int main(int argc, char **argv)// **argv is the same as *argv[] !
 *SHOULD VERIFY THE PATH TO THE FOLDER FIRST BEFORE RUNNING!
 *I do that inside the image capture! if doesn't exist we create it!
 */
-        if(capture.init_camera(num_img)) // we could pass the fps!
+        if(capture.init_camera()) // we could pass the fps!
         {
                 int tot_captures = capture.capture_images(num_img, path);
-                std::cout << tot_captures << " images where stored successfully!" << std::endl;
+                std::cout << tot_captures << "images where stored successfully!" << std::endl;
                 capture.close_camera();
                 return static_cast<int>(CamResult::SUCCESS);
         }
