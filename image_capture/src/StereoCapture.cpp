@@ -40,7 +40,12 @@ bool StereoCapture::calibrate(int num_frames)//@15fps - num_frames * fps = time 
     {
         auto grab_status = zed.grab();
         int exposure = 0;
+        int gain = 0;
+        int white_balance = 0;
+
         zed.getCameraSettings(sl::VIDEO_SETTINGS::EXPOSURE, exposure);
+        zed.getCameraSettings(sl::VIDEO_SETTINGS::GAIN, gain );
+        zed.getCameraSettings(sl::VIDEO_SETTINGS::WHITEBALANCE_TEMPERATURE, white_balance);
         if(grab_status != sl::ERROR_CODE::SUCCESS)
         {
             std::cerr << "zed.grab() failed on the try: "<<i<< sl::toString(grab_status)<< std::endl;
@@ -48,8 +53,7 @@ bool StereoCapture::calibrate(int num_frames)//@15fps - num_frames * fps = time 
         }
         else 
         {
-            std::cout<<"Frame "<< i << ":" << exposure <<std::endl;
-            //DISCARD IMAGES from SDK/CAM
+            std::cout << "Frame " << i << "," << exposure << "," << gain << "," << white_balance << std::endl;            //DISCARD IMAGES from SDK/CAM
             zed.retrieveImage(image_left,sl::VIEW::LEFT);
             zed.retrieveImage(image_right,sl::VIEW::RIGHT);
         }
