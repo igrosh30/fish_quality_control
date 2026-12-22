@@ -17,39 +17,49 @@ bool StereoCapture::init_camera()
     
     sl::InitParameters init_params;
     init_params.camera_resolution = sl::RESOLUTION::HD2K;
-
     if(zed.open(init_params) != sl::ERROR_CODE::SUCCESS)
     {
         std::cout << "Error opening camerra...exit program " << std::endl;
         camera_on = false;
     }
     else
-    {
-        camera_on = true;
-        //let's just grab some frames to check if all ok! 
-        int num_errors = 0;
-        for(int i= 0; i< 15; i++)
-        {
-            auto grab_status = zed.grab();
-            if(grab_status != sl::ERROR_CODE::SUCCESS)
-            {
-                std::cerr << "zed.grab() failed on the try: "<<i<< sl::toString(grab_status)<< std::endl;
-                num_errors++;
-            }
-            else 
-            {
-                //DISCARD IMAGES from SDK/CAM
-                zed.retrieveImage(image_left,sl::VIEW::LEFT);
-                zed.retrieveImage(image_right,sl::VIEW::RIGHT);
-            }
-        }
-        if(num_errors > int(15/2))
-        {
-            camera_on = false;
-            std::cout<< "too many errors! "<<num_errors<< std::endl;
-        }
+    {   
+        // zed.setCameraSettings(VIDEO_SETTINGS::AEC_AGC, 0);   // kill auto
+        // zed.setCameraSettings(VIDEO_SETTINGS::EXPOSURE, 2);  // ~0.8 ms
+        // zed.setCameraSettings(VIDEO_SETTINGS::GAIN, 0);      // no amplification
+        // zed.setCameraSettings(VIDEO_SETTINGS::WHITEBALANCE_TEMPERATURE, 5500);
+        camera_on = this->calibrate(150);
     }
     return camera_on;
+}
+
+bool StereoCapture::calibrate(int num_frames)//@15fps - num_frames * fps = time s
+{
+    int num_errors = 0;
+    for(int i= 0; i< num_frames; i++)
+    {
+        auto grab_status = zed.grab();
+        int exposure = 0;
+        zed.getCameraSettings(sl::VIDEO_SETTINGS::EXPOSURE, exposure);
+        if(grab_status != sl::ERROR_CODE::SUCCESS)
+        {
+            std::cerr << "zed.grab() failed on the try: "<<i<< sl::toString(grab_status)<< std::endl;
+            num_errors++;
+        }
+        else 
+        {
+            std::cout<<"Frame "<< i << ":" << exposure <<std::endl;
+            //DISCARD IMAGES from SDK/CAM
+            zed.retrieveImage(image_left,sl::VIEW::LEFT);
+            zed.retrieveImage(image_right,sl::VIEW::RIGHT);
+        }
+    }
+    if(num_errors > int(num_frames/2))
+    {
+        std::cout<< "too many errors! "<<num_errors<< std::endl;
+        return false;
+    }
+    return true;
 }
 
 int StereoCapture::capture_images(int num, const std::string& folder_path)
@@ -98,42 +108,7 @@ int StereoCapture::capture_images(int num, const std::string& folder_path)
 
     return saved;
 }
-/*
-inline cv::Mat slMat2cvMat(sl::Mat& input) {
-    // Mapping between MAT_TYPE and CV_TYPE
-    int cv_type = -1;
-    switch (input.getDataType()) {
-        case sl::MAT_TYPE::F32_C1:
-            cv_type = CV_32FC1;
-            break;
-        case sl::MAT_TYPE::F32_C2:
-            cv_type = CV_32FC2;
-            break;
-        case sl::MAT_TYPE::F32_C3:
-            cv_type = CV_32FC3;
-            break;
-        case sl::MAT_TYPE::F32_C4:
-            cv_type = CV_32FC4;
-            break;
-        case sl::MAT_TYPE::U8_C1:
-            cv_type = CV_8UC1;
-            break;
-        case sl::MAT_TYPE::U8_C2:
-            cv_type = CV_8UC2;
-            break;
-        case sl::MAT_TYPE::U8_C3:
-            cv_type = CV_8UC3;
-            break;
-        case sl::MAT_TYPE::U8_C4:
-            cv_type = CV_8UC4;
-            break;
-        default:
-            break;
-    }
 
-    return cv::Mat(input.getHeight(), input.getWidth(), cv_type, input.getPtr<sl::uchar1>(sl::MEM::CPU));
-}
-*/
 bool StereoCapture::close_camera()
 {
     zed.close();

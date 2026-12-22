@@ -21,7 +21,8 @@ public:
     /// @param path 
     /// @param  
     
-    bool init_camera(int fps);//HOW COULD RESOLUTION CHANGE?!
+    bool init_camera();//HOW COULD RESOLUTION CHANGE?!
+    bool calibrate(int num_frames);
     bool close_camera();
     int capture_images(int num, const std::string& folder_path);
 };
